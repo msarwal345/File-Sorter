@@ -13,7 +13,8 @@ export function Dashboard(props: {
   onCancelScan: () => void;
 }) {
   const { platform, caps, scanning } = props;
-  const nativeMobile = caps.kind === "native" && platform?.mobile;
+  // iOS cannot pick folders, so it sorts the app's own folder instead.
+  const workspaceOnly = caps.kind === "native" && platform?.mobile && !platform.canPickFolders;
 
   if (scanning !== null) {
     return (
@@ -35,7 +36,7 @@ export function Dashboard(props: {
         first, and nothing moves until you confirm.
       </p>
 
-      {nativeMobile ? (
+      {workspaceOnly ? (
         <>
           <div className="hero-actions">
             <button className="btn primary big" onClick={props.onOrganizeWorkspace}>
@@ -46,17 +47,24 @@ export function Dashboard(props: {
             </button>
           </div>
           <p className="muted small">
-            {platform?.os === "ios"
-              ? "On iPhone and iPad, File Sorter organizes its own folder, which you can open in the Files app under On My iPhone > File Sorter. Drop files there or import them here."
-              : "On Android, File Sorter organizes its own folder. Imported files are copied in; the originals stay where they were."}
+            On iPhone and iPad, File Sorter organizes its own folder, which you can open in the Files app under On My
+            iPhone &gt; File Sorter. Drop files there or import them here.
           </p>
         </>
       ) : (
-        <div className="hero-actions">
-          <button className="btn primary big" onClick={props.onChoose} autoFocus>
-            <Icon name="folder" /> Choose folder
-          </button>
-        </div>
+        <>
+          <div className="hero-actions">
+            <button className="btn primary big" onClick={props.onChoose} autoFocus>
+              <Icon name="folder" /> Choose folder
+            </button>
+          </div>
+          {caps.kind === "native" && platform?.os === "android" && (
+            <p className="muted small">
+              The first time, Android asks you to allow "All files access" so File Sorter can move files inside the
+              folder you pick. Nothing is uploaded.
+            </p>
+          )}
+        </>
       )}
 
       {caps.kind === "native" && (

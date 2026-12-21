@@ -10,21 +10,26 @@ Built with Tauri 2 (Rust backend) and React + TypeScript + Vite.
 
 | Platform | What it does | Status |
 |---|---|---|
-| macOS, Windows, Linux | Full workflow: pick any folder, preview, move, undo | macOS built locally; Windows/Linux configured in CI (not yet run) |
-| Android | Organizes the app's own folder; imports picked files into it | Debug APK built locally; not yet run on a device or emulator |
+| macOS, Windows, Linux | Full workflow: pick any folder, preview, move, undo | macOS tested by hand; Windows and Linux build and pass tests in CI, not tested by hand |
+| Android | Full workflow: pick a folder on the phone or SD card, preview, move, undo | Debug APK built locally; not yet tested on a device |
 | iOS / iPadOS | Organizes the app's own folder (visible in the Files app); imports picked files | Runs in the iPhone simulator; device builds need Apple signing |
 | Web / PWA (Chrome, Edge) | Copies files into category folders inside a folder you pick; originals stay | Works; no move, no undo |
 | Web (Firefox, Safari) | Preview only | Nothing is written |
 
-Why mobile is different: Tauri's dialog plugin (v2.9) offers a folder picker on
-desktop only, and on iOS picked files are copied into the app rather than opened
-in place. Android's Storage Access Framework hands out `content://` links that
-ordinary file APIs cannot move. So the mobile apps sort a folder they own instead
-of pretending to have access they don't. See "Known limitations".
+Why the mobile apps differ: Tauri's dialog plugin (v2.9) offers a folder picker
+on desktop only.
+
+- **Android:** File Sorter ships its own small Kotlin plugin
+  (`FolderPickerPlugin.kt`). It opens the system folder picker and asks once for
+  "All files access" (Android 11+) or the storage permission (Android 7-10), so
+  the same Rust engine can move files in the chosen folder.
+- **iOS:** there is no equivalent permission, and picked files are copied into the
+  app rather than opened in place. So the iOS app sorts a folder it owns. See
+  "Known limitations".
 
 ## How it works
 
-1. Choose a folder (desktop) or open the File Sorter folder (mobile).
+1. Choose a folder (desktop and Android) or open the File Sorter folder (iOS).
 2. The folder is scanned. Hidden files, symlinks, system/temp files and cache
    folders (`node_modules`, `.git`, ...) are skipped by default, and app bundles
    (`.app`, `.photoslibrary`, ...) are never entered.
@@ -153,8 +158,25 @@ npx tauri android build --apk --debug --target aarch64   # debug APK
 npx tauri android build --aab                            # release bundle (configure signing first)
 ```
 
-The workspace is `Android/data/com.filesorter.app/files/Documents/File Sorter`
-(app-specific external storage; no storage permission needed).
+**Choose folder** uses the system folder picker. Picked folders are converted to
+real paths such as `/storage/emulated/0/Download`. Folders on cloud providers
+(Google Drive and similar) are refused with a message, because they have no file
+path. The whole device storage and `Android/` (other apps' data) count as
+protected locations.
+
+Permissions in `src-tauri/gen/android/app/src/main/AndroidManifest.xml`:
+
+- `MANAGE_EXTERNAL_STORAGE` for Android 11+. The user grants it on a system
+  settings screen the first time they choose a folder.
+- `WRITE_EXTERNAL_STORAGE` (up to Android 10) and `READ_EXTERNAL_STORAGE` (up to
+  Android 12), plus `requestLegacyExternalStorage` for Android 10.
+
+Google Play only allows "All files access" for apps whose core purpose needs it,
+such as file managers, and requires a declaration form. Sideloaded builds are
+not affected.
+
+Android shared storage has no hard links, so same-disk moves there use a checked
+rename, which also preserves metadata.
 
 ### iOS
 
@@ -195,15 +217,15 @@ src-tauri/capabilities/default.json   core + dialog permissions only; no fs plug
 
 ## Known limitations
 
-- **Mobile does not sort arbitrary folders.** iOS and Android organize the app's
-  own folder. Supporting a user-chosen folder in place would need a custom native
-  plugin: Storage Access Framework tree URIs plus `DocumentsContract` moves on
-  Android, and security-scoped bookmarks on iOS. Android "Import files" fails with
-  a clear message for providers that return only `content://` links.
-- **Filesystems without hard links** (FAT/exFAT, some network shares) use
-  check-then-rename for the final step of a cross-disk move. A file created at
-  that exact name in the gap between the check and the rename could in theory be
-  replaced. Same-disk moves on such filesystems take the copy path too.
+- **iOS does not sort arbitrary folders.** It organizes the app's own folder.
+  Sorting a user-chosen folder in place would need a native plugin that uses
+  security-scoped bookmarks.
+- **Android needs "All files access"** for folder sorting, and cannot sort
+  folders on cloud storage providers.
+- **Filesystems without hard links** (Android shared storage, FAT/exFAT, some
+  network shares) use check-then-rename: for same-disk moves, and for the final
+  step of a cross-disk copy. A file created at that exact name in the gap between
+  the check and the rename could in theory be replaced.
 - **Copy verification** compares size plus a 64-bit SipHash of the contents. This
   detects corruption, but it is not a cryptographic hash.
 - **Scan results are held in memory** (paths and sizes only, never contents). The
@@ -214,5 +236,5 @@ src-tauri/capabilities/default.json   core + dialog permissions only; no fs plug
 - **Bundle identifier** `com.filesorter.app` ends in `.app`, which Tauri warns
   about on macOS. Change it before publishing; this regenerates the mobile
   projects.
-- Windows and Linux builds are configured in CI but have not been run yet. The
-  Android APK has not yet been run on a device or emulator.
+- The Windows and Linux apps build and pass tests in CI, but nobody has run them
+  by hand. The Android folder picker has not been tested on a device yet.

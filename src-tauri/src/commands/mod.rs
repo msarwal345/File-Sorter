@@ -156,7 +156,7 @@ pub fn platform_info<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) 
     } else {
         None
     };
-    PlatformInfo { os: std::env::consts::OS.into(), mobile, can_pick_folders: cfg!(desktop), workspace }
+    PlatformInfo { os: std::env::consts::OS.into(), mobile, can_pick_folders: cfg!(any(desktop, target_os = "android")), workspace }
 }
 
 #[tauri::command]
@@ -194,21 +194,27 @@ pub fn save_settings<R: Runtime>(app: AppHandle<R>, settings: Settings) -> Resul
 
 /// Opens the native folder picker. The chosen folder is remembered as granted.
 #[tauri::command]
+#[cfg_attr(target_os = "ios", allow(unreachable_code, unused_variables))]
 pub async fn pick_folder<R: Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> Result<Option<FolderInfo>, String> {
     #[cfg(desktop)]
-    {
-        let picked = app.dialog().file().blocking_pick_folder();
-        let Some(fp) = picked else { return Ok(None) };
-        let p = fp.into_path().map_err(err)?;
-        let p = fs::canonicalize(&p).unwrap_or(p);
-        state.grant(&p);
-        Ok(Some(folder_info(&app, &p)))
+    let picked = match app.dialog().file().blocking_pick_folder() {
+        Some(fp) => Some(fp.into_path().map_err(err)?),
+        None => None,
+    };
+    #[cfg(target_os = "android")]
+    let picked = crate::android::pick_folder(&app)?;
+    #[cfg(target_os = "ios")]
+    let picked: Option<PathBuf> = {
+        let _ = &state;
+        return Err("Folder picking is not available on iOS; use the File Sorter folder in the Files app.".into());
+    };
+    let Some(p) = picked else { return Ok(None) };
+    let p = fs::canonicalize(&p).unwrap_or(p);
+    if !p.is_dir() {
+        return Err("That folder could not be opened. Check that File Sorter has file access.".into());
     }
-    #[cfg(mobile)]
-    {
-        let _ = (&app, &state);
-        Err("Folder picking is not available on this platform; use the app's workspace folder.".into())
-    }
+    state.grant(&p);
+    Ok(Some(folder_info(&app, &p)))
 }
 
 #[derive(Debug, Clone, Serialize)]

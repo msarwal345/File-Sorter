@@ -23,6 +23,9 @@ pub const TEMP_MARKER: &str = ".filesorter-tmp";
 pub enum MoveMethod {
     /// Same volume; the file itself never changed, so all metadata is intact.
     Link,
+    /// Same volume without hard-link support (e.g. Android shared storage, exFAT):
+    /// checked rename. Metadata is intact.
+    Rename,
     /// Copied and verified; timestamps/permissions restored where `metadata_preserved` says.
     Copy,
 }
@@ -90,7 +93,9 @@ pub fn unique_name(dir: &Path, file_name: &str, reserved: &HashSet<String>) -> P
 
 /// Case-insensitive identity used for conflict detection.
 pub fn key(p: &Path) -> String {
-    p.to_string_lossy().to_lowercase()
+    let s = p.to_string_lossy().to_lowercase();
+    // Windows accepts both separators; compare them as one.
+    if cfg!(windows) { s.replace('/', "\\") } else { s }
 }
 
 fn split_name(name: &str) -> (&str, &str) {
@@ -123,7 +128,33 @@ pub fn move_no_overwrite(src: &Path, dest: &Path) -> Result<MoveOutcome, MoveErr
         }
         Err(_) => {}
     }
+    if same_volume(src, dest) {
+        // No hard links here, but a rename stays on this disk and keeps metadata.
+        // Check-then-rename has a narrow race (documented in the README).
+        if occupied(dest) {
+            return Err(MoveError::DestinationExists);
+        }
+        return match fs::rename(src, dest) {
+            Ok(()) => Ok(MoveOutcome { method: MoveMethod::Rename, metadata_preserved: true }),
+            Err(_) => copy_then_remove(src, dest),
+        };
+    }
     copy_then_remove(src, dest)
+}
+
+#[cfg(unix)]
+fn same_volume(src: &Path, dest: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(src), dest.parent().map(fs::metadata)) {
+        (Ok(a), Some(Ok(b))) => a.dev() == b.dev(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn same_volume(_src: &Path, _dest: &Path) -> bool {
+    // NTFS supports hard links; other Windows filesystems take the verified copy path.
+    false
 }
 
 fn temp_path_for(dest: &Path) -> PathBuf {

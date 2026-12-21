@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+pub mod android;
 pub mod classifier;
 pub mod commands;
 pub mod demo;
@@ -13,6 +15,8 @@ use tauri::{Builder, Manager, Runtime};
 
 /// Plugins and commands, shared by the real app and the IPC tests.
 pub fn register<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::init());
     builder.plugin(tauri_plugin_dialog::init()).invoke_handler(tauri::generate_handler![
         commands::platform_info,
         commands::load_settings,

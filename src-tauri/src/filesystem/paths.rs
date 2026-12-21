@@ -81,6 +81,26 @@ pub fn protected_reason(path: &Path, home: Option<&Path>) -> Option<String> {
             return None;
         }
     }
+    // Android shared storage: the volume root is "everything on the phone", and
+    // Android/ holds other apps' data.
+    let comps: Vec<String> = p.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    if comps.get(1).map(String::as_str) == Some("storage") || comps.get(1).map(String::as_str) == Some("sdcard") {
+        let root_len = match (comps.get(1).map(String::as_str), comps.get(2).map(String::as_str)) {
+            (Some("sdcard"), _) => 2,
+            (_, Some("emulated")) => 4,
+            _ => 3,
+        };
+        if comps.len() <= root_len {
+            return Some("This is the whole storage of the device. Pick a specific folder such as Download instead.".into());
+        }
+        if comps.get(root_len).is_some_and(|c| c == "Android") {
+            return Some("Android/ holds data that belongs to other apps.".into());
+        }
+        return None;
+    }
+    if p.starts_with("/data") {
+        return Some("This is Android's private app data.".into());
+    }
     let unix_system = [
         "/System", "/Library", "/usr", "/bin", "/sbin", "/etc", "/var", "/private", "/opt",
         "/Applications", "/boot", "/proc", "/sys", "/dev", "/lib", "/lib64", "/snap", "/cores",
@@ -168,5 +188,12 @@ mod tests {
         assert!(protected_reason(Path::new("/Users/me/Downloads"), Some(home)).is_none());
         assert!(protected_reason(Path::new("/private/var/folders/k4/abc/T/demo"), Some(home)).is_none());
         assert!(protected_reason(Path::new("/private/var/db"), Some(home)).is_some());
+        // Android
+        assert!(protected_reason(Path::new("/storage/emulated/0"), None).is_some());
+        assert!(protected_reason(Path::new("/storage/emulated/0/Android/data/x"), None).is_some());
+        assert!(protected_reason(Path::new("/storage/emulated/0/Download"), None).is_none());
+        assert!(protected_reason(Path::new("/storage/1A2B-3C4D"), None).is_some());
+        assert!(protected_reason(Path::new("/storage/1A2B-3C4D/DCIM"), None).is_none());
+        assert!(protected_reason(Path::new("/sdcard"), None).is_some());
     }
 }
