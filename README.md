@@ -155,8 +155,25 @@ rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-andro
 
 npx tauri android dev                                    # run on a device/emulator
 npx tauri android build --apk --debug --target aarch64   # debug APK
-npx tauri android build --aab                            # release bundle (configure signing first)
 ```
+
+Release APK (about 6.5 MB, versus about 146 MB for a debug build with symbols):
+
+```sh
+npx tauri android build --apk --target aarch64
+# -> src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+
+BT="$ANDROID_HOME/build-tools/36.1.0"
+"$BT/zipalign" -f -p 4 app-universal-release-unsigned.apk aligned.apk
+"$BT/apksigner" sign --ks /path/to/file-sorter-release.jks --ks-key-alias file-sorter \
+  --out File-Sorter-arm64.apk aligned.apk
+"$BT/apksigner" verify --print-certs File-Sorter-arm64.apk
+```
+
+Keep the keystore and its password out of the repo, and back them up: every
+future update must be signed with the same key, or Android refuses to install
+it over the old version. A debug build and a release build are signed with
+different keys, so switching between them requires uninstalling first.
 
 **Choose folder** uses the system folder picker. Picked folders are converted to
 real paths such as `/storage/emulated/0/Download`. Folders on cloud providers
