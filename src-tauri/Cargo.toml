@@ -1,6 +1,6 @@
 [package]
 name = "file-sorter"
-version = "0.1.0"
+version = "0.1.1"
 description = "Organize files into category folders, safely and offline"
 authors = ["File Sorter contributors"]
 edition = "2024"
