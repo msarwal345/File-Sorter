@@ -1,0 +1,19 @@
+{
+  "otherCategory": "Other",
+  "notes": "Each extension belongs to exactly one category. Where an extension could fit more than one, the category listed here wins: .dmg -> Disk Images (not Executables); .epub -> Documents; .mobi/.azw/.azw3 -> Ebooks; .svg -> Images (not Code); .json/.xml -> Code; .key -> Presentations; .img -> Disk Images; .raw -> Images. Matching is case-insensitive and uses the last extension only (archive.tar.gz -> .gz -> Archives).",
+  "categories": [
+    { "name": "Documents", "icon": "doc", "extensions": ["pdf", "doc", "docx", "odt", "rtf", "txt", "md", "tex", "epub"] },
+    { "name": "Spreadsheets", "icon": "sheet", "extensions": ["xls", "xlsx", "xlsm", "ods", "csv", "tsv"] },
+    { "name": "Presentations", "icon": "slides", "extensions": ["ppt", "pptx", "odp", "key"] },
+    { "name": "Images", "icon": "image", "extensions": ["jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "svg", "heic", "raw", "psd"] },
+    { "name": "Videos", "icon": "video", "extensions": ["mp4", "m4v", "mov", "mkv", "avi", "webm", "mpeg", "mpg", "3gp"] },
+    { "name": "Audio", "icon": "audio", "extensions": ["mp3", "wav", "flac", "aac", "m4a", "ogg", "opus", "wma", "mid", "midi"] },
+    { "name": "Archives", "icon": "archive", "extensions": ["zip", "7z", "rar", "tar", "gz", "bz2", "xz", "zst"] },
+    { "name": "Code", "icon": "code", "extensions": ["py", "js", "jsx", "ts", "tsx", "html", "css", "scss", "json", "xml", "yaml", "yml", "rs", "go", "java", "c", "cpp", "h", "sh", "sql", "vue"] },
+    { "name": "Executables", "icon": "app", "extensions": ["exe", "msi", "pkg", "deb", "rpm", "appimage", "apk", "aab", "ipa"] },
+    { "name": "Fonts", "icon": "font", "extensions": ["ttf", "otf", "woff", "woff2"] },
+    { "name": "Disk Images", "icon": "disk", "extensions": ["iso", "img", "dmg"] },
+    { "name": "3D and CAD", "icon": "cube", "extensions": ["stl", "obj", "fbx", "gltf", "glb", "blend", "step", "stp", "dwg", "dxf"] },
+    { "name": "Ebooks", "icon": "book", "extensions": ["mobi", "azw", "azw3"] }
+  ]
+}
